@@ -1,0 +1,36 @@
+'use strict';
+
+// Used when the MySQL question database is not configured or is unreachable,
+// so a game never gets stuck waiting for a question.
+module.exports = Object.freeze([
+    'What is the best meal you have ever eaten?',
+    'What is a skill you wish you had?',
+    'What was your favourite toy as a kid?',
+    'If you could live anywhere in the world, where would it be?',
+    'What is the most embarrassing song on your playlist?',
+    'What would you do with a free day and no obligations?',
+    'What is the strangest job you have ever had or considered?',
+    'Which fictional world would you most like to visit?',
+    'What is your most irrational fear?',
+    'What is the best trip you have ever taken?',
+    'What is a movie you can watch over and over?',
+    'What is your go-to karaoke song?',
+    'What is the worst gift you have ever received?',
+    'If you could have dinner with anyone, living or dead, who would it be?',
+    'What is a food you refuse to eat?',
+    'What is the most useless talent you have?',
+    'What would your superpower be?',
+    'What is the first thing you would buy if you won the lottery?',
+    'What was your most memorable birthday?',
+    'What is your favourite way to spend a rainy day?',
+    'What is a habit you would like to break?',
+    'What did you want to be when you grew up?',
+    'What is the bravest thing you have ever done?',
+    'What is a smell that brings back memories?',
+    'What is the best advice you have ever been given?',
+    'What is your favourite season and why?',
+    'What is the funniest thing that has ever happened to you?',
+    'Which decade would you most like to have lived in?',
+    'What is something you are surprisingly bad at?',
+    'What would you name a pet dragon?'
+]);

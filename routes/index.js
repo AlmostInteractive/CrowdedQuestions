@@ -11,7 +11,7 @@ router.get('/', (req, res, next) => {
 router.get('/local', (req, res, next) => {
     GM.getQuestion().then(Q => {
         res.render('local', {title: 'Local | Play Crowded Questions', question: Q});
-    });
+    }).catch(next);
 });
 
 router.get('/next', (req, res, next) => {
@@ -19,7 +19,7 @@ router.get('/next', (req, res, next) => {
     GM.getQuestion().then(Q => {
         res.status(200).send(Q)
     }).catch((err) => {
-        res.status(500).send(err)
+        res.status(500).send('Could not load a question')
     });
 });
 
@@ -27,9 +27,17 @@ router.get('/online', (req, res, next) => {
     res.render('multi', {title: 'Multi | Play Crowded Questions'});
 });
 
+const NO_CACHE = 'no-cache, private, no-store, must-revalidate, max-age=0';
+
 router.get('/host', (req, res, next) => {
-    const roomId = GM.createRoom();
-    res.header('Cache-Control', 'no-cache, private, no-store, must-revalidate, max-stale=0, post-check=0, pre-check=0 max-age=0');
+    let roomId;
+    try {
+        roomId = GM.createRoom();
+    } catch (err) {
+        res.status(503).render('join', {title: 'Join | Play Crowded Questions', error: 'Too many games are running right now, please try again soon'});
+        return;
+    }
+    res.header('Cache-Control', NO_CACHE);
     res.redirect(307, '/game/' + roomId);
 });
 
@@ -38,10 +46,9 @@ router.get('/game', (req, res, next) => {
 });
 
 router.post('/game', (req, res, next) => {
-    const gameId = req.body.gameId.trim().toLowerCase();
-    const regex = /[a-z]{4}/gi;
+    const gameId = String((req.body && req.body.gameId) || '').trim().toLowerCase();
 
-    if (!regex.test(gameId)) {
+    if (!GM.isValidId(gameId)) {
         res.render('join', {title: 'Join | Play Crowded Questions', error: 'Invalid game id'});
         return;
     }
@@ -51,9 +58,9 @@ router.post('/game', (req, res, next) => {
 
 router.get('/game/:gameId', (req, res, next) => {
     const gameId = req.params.gameId.toLowerCase();
-    console.log('join game', gameId);
-    const regex = /[a-z]{4}/g;
-    if (!gameId || !regex.test(gameId)) {
+    res.header('Cache-Control', NO_CACHE);
+
+    if (!GM.isValidId(gameId)) {
         res.render('join', {title: 'Join | Play Crowded Questions', error: 'Invalid game id'});
         return;
     }
@@ -63,7 +70,7 @@ router.get('/game/:gameId', (req, res, next) => {
         return;
     }
 
-    res.render('game', {title: 'Multi | Play Crowded Questions'});
+    res.render('game', {title: 'Multi | Play Crowded Questions', gameId: gameId});
 });
 
 module.exports = router;

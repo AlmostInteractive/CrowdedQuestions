@@ -21,10 +21,20 @@ app.set('port', port);
  */
 
 const server = http.createServer(app);
-const io = require('socket.io')(server);
+const io = require('socket.io')(server, {
+  // Tolerate slow or briefly suspended mobile connections before declaring a client dead.
+  // (Players who are declared dead keep their place for a grace period anyway.)
+  pingInterval: 10000,
+  pingTimeout: 30000,
+  maxHttpBufferSize: 1e5
+});
 const gm = require('../game-master');
 const path = require('path');
 gm.startup(io, path.join(__dirname, '../views/game/'));
+
+// One bad event must not take down every game running on this server.
+process.on('uncaughtException', (err) => console.error('uncaughtException:', err));
+process.on('unhandledRejection', (err) => console.error('unhandledRejection:', err));
 
 
 /**
