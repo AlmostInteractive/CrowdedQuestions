@@ -15,7 +15,8 @@ class Player {
         this.socket = null;
         this.connected = false;
         this.graceTimer = null;
-        this.lastViewKey = null; // key of the last view sent, to avoid re-rendering (and clobbering inputs)
+        this.lastViewKey = null;   // key of the last view sent, to avoid re-rendering (and clobbering inputs)
+        this.lastUpdateKey = null; // last snapshot sent, to skip identical updates
         this.queuedNotices = [];
     }
 

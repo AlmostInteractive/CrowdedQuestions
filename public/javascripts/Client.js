@@ -46,8 +46,11 @@ Game.Client = (function ($) {
         _roomId = m[1].toLowerCase();
         _token = loadToken();
 
+        // credentials go in the socket.io auth payload (not the URL, which proxies log)
         _socket = io({
-            query: {room: _roomId, token: _token, resume: wasJoined() ? '1' : '0'},
+            auth: function (cb) {
+                cb({room: _roomId, token: _token, resume: wasJoined()});
+            },
             reconnection: true,
             reconnectionDelay: 500,
             reconnectionDelayMax: 4000
@@ -358,14 +361,12 @@ Game.Client = (function ($) {
         try {
             window.sessionStorage.setItem(storageKey('joined'), '1');
         } catch (e) { /* storage unavailable */ }
-        _socket.io.opts.query.resume = '1';
     }
 
     function markNotJoined() {
         try {
             window.sessionStorage.removeItem(storageKey('joined'));
         } catch (e) { /* storage unavailable */ }
-        _socket.io.opts.query.resume = '0';
     }
 
     return {};

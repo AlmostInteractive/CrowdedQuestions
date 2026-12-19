@@ -177,9 +177,32 @@ test('garbage input cannot crash the server or other rooms', async () => {
         bots[0].sock.emit('makeGuess', j);
         bots[0].sock.emit('resync', j);
     }
-    await sleep(200);
+    await sleep(1100);   // let the per-socket rate limit window reset
     bots[0].respond({'response-type': 'startGame'});
     await bots[1].phase('picking');
+    bots.forEach(b => b.drop());
+});
+
+test('event floods are rate limited per socket', async () => {
+    const {bots} = await lobby(['A', 'B', 'C']);
+    const before = bots[1].updates;
+    for (let i = 0; i < 500; i++) bots[0].sock.emit('resync');
+    await sleep(300);
+    // other players are not disturbed by one client's resync spam
+    assert.strictEqual(bots[1].updates, before);
+    // the flooder is still usable after the window passes
+    await sleep(1100);
+    bots[0].respond({'response-type': 'startGame'});
+    await bots[0].phase('picking');
+    bots.forEach(b => b.drop());
+});
+
+test('resync only re-sends to the requesting player', async () => {
+    const {bots} = await lobby(['A', 'B', 'C']);
+    const viewsBefore = bots[0].views, otherBefore = bots[1].updates;
+    bots[0].sock.emit('resync');
+    await bots[0].waitFor(b => b.views > viewsBefore, 'own view resent');
+    assert.strictEqual(bots[1].updates, otherBefore);
     bots.forEach(b => b.drop());
 });
 

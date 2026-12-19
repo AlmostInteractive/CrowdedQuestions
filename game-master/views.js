@@ -1,6 +1,6 @@
 'use strict';
 
-const jade = require('jade');
+const pug = require('pug');
 const path = require('path');
 
 let _renderRoot = '';
@@ -15,7 +15,7 @@ function setRenderRoot(root) {
 function render(template, args) {
     let fn = _compiled.get(template);
     if (!fn) {
-        fn = jade.compileFile(path.join(_renderRoot, template + '.jade'));
+        fn = pug.compileFile(path.join(_renderRoot, template + '.pug'));
         _compiled.set(template, fn);
     }
     return fn(args || {});
