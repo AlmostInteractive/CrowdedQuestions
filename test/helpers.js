@@ -34,6 +34,7 @@ class Bot {
         this.fatal = null;
         this.notices = [];
         this.views = 0;
+        this.updates = 0;
         this.waiters = [];
         this.sock = null;
     }
@@ -42,10 +43,10 @@ class Bot {
         this.sock = connect('http://localhost:' + _port, {
             forceNew: true,
             reconnection: false,
-            query: {room: this.roomId, token: this.token, resume: resume ? '1' : '0'}
+            auth: {room: this.roomId, token: this.token, resume: !!resume}
         });
         this.sock.on('view', m => { this.html = m.html; this.views++; this.check(); });
-        this.sock.on('update', d => { this.data = d; this.check(); });
+        this.sock.on('update', d => { this.data = d; this.updates++; this.check(); });
         this.sock.on('notify', n => { this.notices.push(n); this.check(); });
         this.sock.on('fatal', f => { this.fatal = f; this.check(); });
         this.sock.on('disconnect', () => this.check());

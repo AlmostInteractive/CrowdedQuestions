@@ -18,6 +18,7 @@ const DEFAULT_CONFIG = Object.freeze({
     maxPlayers: 20,
     nameMax: 16,
     answerMax: 200,
+    maxEventsPerSecond: 20,
     graceMs: envNum('CQ_GRACE_SECONDS', 90) * 1000,         // how long a disconnected player's place is held
     resultsMs: envNum('CQ_RESULTS_SECONDS', 15) * 1000,     // how long results show before the next round
     roomIdleMs: envNum('CQ_ROOM_IDLE_MINUTES', 10) * 60 * 1000 // how long a room with nobody connected survives
@@ -105,7 +106,7 @@ function createRoomId() {
  */
 function onConnection(socket) {
     try {
-        const q = socket.handshake.query || {};
+        const q = socket.handshake.auth || {};
         const roomId = typeof q.room === 'string' ? q.room.toLowerCase() : '';
         const token = q.token;
 
@@ -122,7 +123,7 @@ function onConnection(socket) {
             return;
         }
 
-        room.connect(socket, token, q.resume === '1');
+        room.connect(socket, token, q.resume === true);
     } catch (e) {
         console.error('connection error:', e);
         socket.disconnect(true);

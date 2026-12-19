@@ -126,6 +126,7 @@ function QuestionBox() {
     }
 
     function schedule(fn, ms) {
+        _timers.length = 0;     // only the latest pending timer matters
         const t = setTimeout(fn, ms);
         t.unref();
         _timers.push(t);

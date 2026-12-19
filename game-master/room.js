@@ -83,10 +83,16 @@ class Room {
         p.socket = socket;
         p.connected = true;
         p.lastViewKey = null;   // force a full resend to this player
+        p.lastUpdateKey = null;
 
-        socket.on('response', data => this.run(p, socket, () => this.onResponse(p, data)));
-        socket.on('makeGuess', data => this.run(p, socket, () => this.onGuess(p, data)));
-        socket.on('resync', () => this.run(p, socket, () => { p.lastViewKey = null; }));
+        const allow = rateLimiter(this.cfg.maxEventsPerSecond);
+        socket.on('response', data => allow() && this.run(p, socket, () => this.onResponse(p, data)));
+        socket.on('makeGuess', data => allow() && this.run(p, socket, () => this.onGuess(p, data)));
+        socket.on('resync', () => {
+            // only this player needs it; nobody else's screen changes
+            if (allow() && p.socket === socket)
+                this.safely(() => { p.lastViewKey = null; p.lastUpdateKey = null; this.sendTo(p, this.buildBase(), new Map()); });
+        });
         socket.on('disconnect', () => this.onDisconnect(p, socket));
 
         if (removedNotice)
@@ -454,10 +460,11 @@ class Room {
     }
 
     /** Snapshot of everything the client needs to fill in the dynamic parts of a view. */
-    snapshot(p) {
-        const data = {
+    /** The part of the snapshot that is the same for every player. Built once per broadcast. */
+    buildBase() {
+        const guessed = new Set(this.structs.filter(s => s.guess !== null).map(s => s.guess));
+        return {
             roomId: this.id,
-            you: p.id,
             phase: this.phase,
             itId: this.itId,
             minPlayers: this.cfg.minPlayers,
@@ -465,26 +472,36 @@ class Room {
                 const o = this.players.get(id);
                 return {id: o.id, name: o.name, connected: o.connected, ready: o.hasAnswered()};
             }),
-            timerSeconds: this.phase === Phase.RESULTS ? Math.max(0, Math.ceil((this.resultsEndsAt - Date.now()) / 1000)) : null
+            timerSeconds: this.phase === Phase.RESULTS ? Math.max(0, Math.ceil((this.resultsEndsAt - Date.now()) / 1000)) : null,
+            // only used for "it" while guessing
+            answers: this.phase === Phase.GUESSING ? this.structs.map(s => s.guess === null ? s.answer : null) : undefined,
+            choices: this.phase === Phase.GUESSING ? this.structs.map(s => ({
+                id: s.playerId,
+                name: s.playerName,
+                used: guessed.has(s.playerId)
+            })).sort((a, b) => a.id - b.id) : undefined,
+            guesses: this.phase === Phase.GUESSING ? this.guessLog : undefined
         };
+    }
 
+    snapshot(p, base) {
+        const data = Object.assign({you: p.id}, base);
+
+        // "it" sees the answers to match; everyone else sees the log of guesses so far
         if (this.phase === Phase.GUESSING) {
-            if (p.id === this.itId) {
-                data.answers = this.structs.map(s => s.guess === null ? s.answer : null);
-                data.choices = this.structs.map(s => ({
-                    id: s.playerId,
-                    name: s.playerName,
-                    used: this.structs.some(o => o.guess === s.playerId)
-                })).sort((a, b) => a.id - b.id);
-            } else {
-                data.guesses = this.guessLog;
+            if (p.id === this.itId)
+                delete data.guesses;
+            else {
+                delete data.answers;
+                delete data.choices;
             }
         }
 
         return data;
     }
 
-    sendTo(p) {
+    /** `base` and `htmlCache` are shared across one broadcast so work is not repeated per player. */
+    sendTo(p, base, htmlCache) {
         const s = p.socket;
         if (!p.connected || !s)
             return;
@@ -493,10 +510,21 @@ class Room {
         const key = view.template + '|' + JSON.stringify(view.args);
         if (key !== p.lastViewKey) {
             p.lastViewKey = key;
-            s.emit('view', {html: Views.render(view.template, view.args), joined: !!p.name});
+            let html = htmlCache.get(key);
+            if (html === undefined) {
+                html = Views.render(view.template, view.args);
+                htmlCache.set(key, html);
+            }
+            s.emit('view', {html: html, joined: !!p.name});
         }
 
-        s.emit('update', this.snapshot(p));
+        // skip the update when nothing this player can see has changed
+        const update = this.snapshot(p, base);
+        const updateKey = JSON.stringify(update);
+        if (updateKey !== p.lastUpdateKey) {
+            p.lastUpdateKey = updateKey;
+            s.emit('update', update);
+        }
 
         p.queuedNotices.forEach(n => s.emit('notify', n));
         p.queuedNotices.length = 0;
@@ -505,9 +533,12 @@ class Room {
     broadcast() {
         if (this.closed)
             return;
+
+        const base = this.buildBase();
+        const htmlCache = new Map();
         this.players.forEach(p => {
             try {
-                this.sendTo(p);
+                this.sendTo(p, base, htmlCache);
             } catch (e) {
                 console.error(`[${this.id}] failed to send to player ${p.id}:`, e);
             }
@@ -527,9 +558,13 @@ class Room {
             return;
         this.touch();
         this.safely(() => {
-            fn();
-            this.advance();
-            this.broadcast();
+            try {
+                fn();
+                this.advance();
+            } finally {
+                // even after a failure, make sure every client shows the real state
+                this.broadcast();
+            }
         });
     }
 
@@ -548,6 +583,20 @@ function cleanText(value, max) {
         return '';
     const s = value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
     return s.length > max ? s.slice(0, max) : s;
+}
+
+/** Allows up to `perSecond` events per rolling second; extra events are dropped. */
+function rateLimiter(perSecond) {
+    let windowStart = Date.now();
+    let count = 0;
+    return () => {
+        const now = Date.now();
+        if (now - windowStart >= 1000) {
+            windowStart = now;
+            count = 0;
+        }
+        return ++count <= perSecond;
+    };
 }
 
 function fatal(socket, message) {
