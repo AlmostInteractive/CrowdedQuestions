@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node ./bin/www",
+    "test": "node --test --test-concurrency=1 test/game.test.js",
     "devstart": "nodemon ./bin/www"
   },
   "dependencies": {
@@ -17,9 +18,10 @@
     "jade": "~1.11.0",
     "morgan": "~1.9.1",
     "mysql": "^2.17.1",
-    "socket.io": "^2.2.0"
+    "socket.io": "^4.8.4"
   },
   "devDependencies": {
-    "nodemon": "^1.19.0"
+    "nodemon": "^1.19.0",
+    "socket.io-client": "^4.8.4"
   }
 }

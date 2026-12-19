@@ -1,9 +1,15 @@
 extends layout_min
 
 block content
-    script(src='/javascripts/vendor/socket.io.js')
-    script(src='/javascripts/Client.js')
+    style.
+        #connection { display: none; position: fixed; top: 0; left: 0; right: 0; padding: 8px; text-align: center; background: #c0392b; color: #fff; z-index: 1000; }
+        #connection.show { display: block; }
+        .away { opacity: 0.5; }
 
+    script(src='/socket.io/socket.io.js')
+    script(src='/javascripts/Client.js?v=3')
+
+    div#connection Connection lost. Reconnecting...
     div#gameId ID:&nbsp;
         span#gameIdValue.uppercase
     div#notification
